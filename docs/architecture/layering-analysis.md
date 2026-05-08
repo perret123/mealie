@@ -1,6 +1,14 @@
 # Layering analysis — damage ranking
 
 > Source of truth: the union of `ignore_imports` lists across `[[tool.importlinter.contracts]]` in [`pyproject.toml`](../../pyproject.toml). Generated against the state at HEAD (`040f14cf`).
+>
+> ## Status — step 1.7
+>
+> **Cured edge (closed in step 1.7):** `mealie.services.scheduler.tasks.delete_old_checked_shopping_list_items → mealie.routes.households.controller_shopping_lists` (contract: *Layering: services may not import routes*). The function `publish_list_item_events` was relocated from `mealie/routes/households/controller_shopping_lists.py` to `mealie/services/household_services/shopping_lists.py` (its natural home — schema + event-bus only, no route concerns). Two callers updated; `ignore_imports` line removed; `lint-imports` green; 574 unit tests pass; both syrupy snapshots stable.
+>
+> **Why not the highest-damage edge?** The damage formula correctly ranks `mealie.repos.repository_generic → mealie.services.query_filter.builder` (1197) and the sibling `→ repository_recipes` (1147) at the top, but their *cure* is non-mechanical: `query_filter/builder.py` imports `mealie.db.models._model_base.SqlAlchemyBase`, `mealie.db.models._model_utils.{datetime,guid}`, and `mealie.schema._mealie.mealie_model.MealieModel`. Moving `query_filter` to `pkgs` (the obvious target) would create four *new* violations in the same step (`pkgs ↛ db`, `pkgs ↛ schema`). Closing these top entries requires inverting the dependency (e.g. accept a compiled-filter callable in `repository_generic.apply_query_filter`); that's a follow-up ADR's worth of design work, not a one-commit refactor. The team picked the smallest mechanical cure to demonstrate the workflow; the higher-damage entries stay grandfathered and tracked here.
+>
+> Open after this commit: 72 entries (was 73). The current.view.c4 / target.view.c4 in `docs/architecture/layering/` were drawn against the *unexecuted* query_filter cure and now describe history, not state. Step 1.8 cleans them up.
 
 ## 1. Layer order
 
