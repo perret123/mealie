@@ -1,7 +1,11 @@
-// Current state of the top layering violation, from
-// docs/architecture/layering-analysis.md §4 (top row).
+// HISTORICAL — describes the highest-DAMAGE violation as it stood at HEAD when
+// step 1.4d was authored. Step 1.7 cured a DIFFERENT edge (the smaller
+// services↛routes one) for design reasons documented in
+// docs/architecture/layering-analysis.md §Status. This view is preserved as
+// the planning artefact for the future query_filter cure.
 //
-// Top row:  mealie.repos.repository_generic -> mealie.services.query_filter.builder
+// Top row (still highest by damage score, still grandfathered):
+//   mealie.repos.repository_generic -> mealie.services.query_filter.builder
 //           contract: "Layering: repos may not import services"
 //           score: 1197 (LOC + 5×reverse + 10×heavy-target)
 //

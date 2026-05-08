@@ -80,6 +80,7 @@ Cross-cutting (importable by any layer; **must not** import any application laye
 * **No relaxation.** A grandfathered entry is closed by *removing* it (refactor-driven), never by widening `source_modules` or `forbidden_modules`.
 * **Bite test.** Each non-empty contract is verified to bite by removing one `ignore_imports` entry and confirming `lint-imports` reports BROKEN, then restoring.
 * **CI.** `uv run lint-imports` runs as a step in [`.github/workflows/test-backend.yml`](../../.github/workflows/test-backend.yml), job `tests`, after the Ruff lint step. The job is invoked from `pull-requests.yml` on every PR targeting `mealie-next`. — verified 2026-05-08.
+* **Refactor evidence — verified 2026-05-08.** Step 1.7 closed one grandfathered entry (`mealie.services.scheduler.tasks.delete_old_checked_shopping_list_items → mealie.routes.households.controller_shopping_lists`) by relocating `publish_list_item_events` from the controller to `mealie/services/household_services/shopping_lists.py`. Post-refactor: 72 ignore_imports entries (was 73); `lint-imports` 10/10 kept; 574 unit tests pass; both syrupy snapshots stable; the post-refactor `grimp.dot` diff shows the violating edge gone and one new in-services edge added. The discipline — refactor → snapshot stays green → remove ignore_imports → re-run `lint-imports` → commit — is now demonstrated end-to-end.
 
 ## Pros and Cons of the Options
 

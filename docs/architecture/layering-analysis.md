@@ -31,7 +31,7 @@ Cross-cutting (importable by any layer; **must not** import any layer):
 
 ## 2. Violations table
 
-73 grandfathered edges across 6 non-empty contracts. Type taxonomy: **upward** = bottom-toward-top across the four layers; **cross-cutting** = `schema|core` reaching into application layers; **pkgs-leak** = `pkgs` reaching into `schema|core`.
+72 grandfathered edges across 5 non-empty contracts (was 73 across 6 — the lone services↛routes entry was closed in step 1.7). Type taxonomy: **upward** = bottom-toward-top across the four layers; **cross-cutting** = `schema|core` reaching into application layers; **pkgs-leak** = `pkgs` reaching into `schema|core`.
 
 | # | contract | source | target | type |
 |---|---|---|---|---|

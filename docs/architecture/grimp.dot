@@ -1286,6 +1286,7 @@ digraph imports {
   "mealie.services.household_services.shopping_lists" -> "mealie.schema.recipe.recipe";
   "mealie.services.household_services.shopping_lists" -> "mealie.schema.recipe.recipe_ingredient";
   "mealie.services.household_services.shopping_lists" -> "mealie.schema.response.pagination";
+  "mealie.services.household_services.shopping_lists" -> "mealie.services.event_bus_service.event_types";
   "mealie.services.household_services.shopping_lists" -> "mealie.services.parser_services._base";
   "mealie.services.household_services.shopping_lists" -> "mealie.services.parser_services.parser_utils";
   "mealie.services.migrations" -> "mealie.services.migrations.chowdown";
@@ -1472,7 +1473,6 @@ digraph imports {
   "mealie.services.scheduler.tasks.create_timeline_events" -> "mealie.services.household_services.household_service";
   "mealie.services.scheduler.tasks.delete_old_checked_shopping_list_items" -> "mealie.db.db_setup";
   "mealie.services.scheduler.tasks.delete_old_checked_shopping_list_items" -> "mealie.repos.all_repositories";
-  "mealie.services.scheduler.tasks.delete_old_checked_shopping_list_items" -> "mealie.routes.households.controller_shopping_lists";
   "mealie.services.scheduler.tasks.delete_old_checked_shopping_list_items" -> "mealie.schema.response.pagination";
   "mealie.services.scheduler.tasks.delete_old_checked_shopping_list_items" -> "mealie.schema.user.user";
   "mealie.services.scheduler.tasks.delete_old_checked_shopping_list_items" -> "mealie.services.event_bus_service.event_bus_service";

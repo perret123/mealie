@@ -1563,6 +1563,7 @@ model {
   mealie.backend.services.household_services.shopping_lists -[imports]-> mealie.backend.schema.recipe.recipe
   mealie.backend.services.household_services.shopping_lists -[imports]-> mealie.backend.schema.recipe.recipe_ingredient
   mealie.backend.services.household_services.shopping_lists -[imports]-> mealie.backend.schema.response.pagination
+  mealie.backend.services.household_services.shopping_lists -[imports]-> mealie.backend.services.event_bus_service.event_types
   mealie.backend.services.household_services.shopping_lists -[imports]-> mealie.backend.services.parser_services._base
   mealie.backend.services.household_services.shopping_lists -[imports]-> mealie.backend.services.parser_services.parser_utils
   mealie.backend.services.migrations._migration_base -[imports]-> mealie.backend.core.exceptions
@@ -1723,7 +1724,6 @@ model {
   mealie.backend.services.scheduler.tasks.create_timeline_events -[imports]-> mealie.backend.services.household_services.household_service
   mealie.backend.services.scheduler.tasks.delete_old_checked_shopping_list_items -[imports]-> mealie.backend.db.db_setup
   mealie.backend.services.scheduler.tasks.delete_old_checked_shopping_list_items -[imports]-> mealie.backend.repos.all_repositories
-  mealie.backend.services.scheduler.tasks.delete_old_checked_shopping_list_items -[imports]-> mealie.backend.routes.households.controller_shopping_lists
   mealie.backend.services.scheduler.tasks.delete_old_checked_shopping_list_items -[imports]-> mealie.backend.schema.response.pagination
   mealie.backend.services.scheduler.tasks.delete_old_checked_shopping_list_items -[imports]-> mealie.backend.schema.user.user
   mealie.backend.services.scheduler.tasks.delete_old_checked_shopping_list_items -[imports]-> mealie.backend.services.event_bus_service.event_bus_service

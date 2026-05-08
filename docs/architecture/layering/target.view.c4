@@ -1,4 +1,9 @@
-// Post-cure topology. The cure (executed in step 1.7) extracts
+// PLANNED — not yet executed. Describes the post-cure topology for the
+// highest-DAMAGE entry (`repos.repository_generic -> services.query_filter.builder`).
+// The actual step-1.7 cure landed a smaller edge; this view stays as the
+// roadmap for a future ADR that closes the query_filter chain.
+//
+// Originally: the cure (planned, not yet executed in step 1.7) would extract
 // mealie.services.query_filter into mealie.pkgs.query_filter — a cross-cutting
 // generic utility that all four application layers may import freely.
 //

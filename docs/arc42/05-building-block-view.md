@@ -35,7 +35,7 @@ flowchart TB
   scheduler["mealie.services.scheduler\ndaily / hourly / minutely jobs"] --> services
 ```
 
-Layer order and the "cross-cutting" set are the proposed contract for [ADR-0001](../decisions/README.md) (step 1.4); the import-linter contracts that follow translate it verbatim. Today the layering is **conventional, not enforced**: `mealie/schema/_mealie/mealie_model.py:11-15` already imports SQLAlchemy types and `mealie.db.models._model_base.SqlAlchemyBase`, which is the top candidate for the first violation to cure.
+Layer order and the "cross-cutting" set are encoded in [ADR-0001](../decisions/0001-adopt-layered-architecture.md); the import-linter contracts in `pyproject.toml` translate it verbatim and `lint-imports` gates every PR. As of HEAD, **72 grandfathered edges remain** in `ignore_imports`; the highest-damage edge (`mealie.schema/_mealie/mealie_model.py:11-15` importing SQLAlchemy types and `mealie.db.models._model_base.SqlAlchemyBase`) is unchanged and is tracked as a follow-up cure in [`docs/architecture/layering-analysis.md`](../architecture/layering-analysis.md). The first cure (step 1.7 of the AAC-foundation exercise) closed the lone services↛routes entry by moving `publish_list_item_events` from `mealie/routes/households/controller_shopping_lists.py` to `mealie/services/household_services/shopping_lists.py`.
 
 ## Per-package responsibilities
 
