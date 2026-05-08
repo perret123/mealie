@@ -1,0 +1,22 @@
+// Container view — zoom one level into Mealie. Shows backend / frontend / database
+// + the external services they each talk to.
+// Source: SYSTEM_OVERVIEW.md and arc42 chapter 3.
+
+views {
+  view container of mealie {
+    title "C2 — Container view"
+    description "The internal containers of Mealie and which container talks to which external actor."
+
+    include endUser, hoster
+    include smtp, ldap, oidc, openai, mqtt, recipe-sites
+    include mealie
+    include mealie.frontend, mealie.backend, mealie.database
+
+    style mealie.backend { color primary }
+    style mealie.frontend { color secondary }
+    style mealie.database { color secondary }
+    style element.tag = #external { color muted }
+
+    autoLayout LeftRight
+  }
+}

@@ -14,3 +14,10 @@
 - All architectural decisions live in [`docs/decisions/`](docs/decisions/README.md). Read the latest 3–5 before proposing structural changes.
 - Use the [`document-decision` skill](.claude/skills/document-decision/SKILL.md) when authoring a new ADR. ADRs are MADR v4 — heading names and frontmatter fields are exact.
 - Once `status: accepted`, an ADR is immutable. Updates land as a new ADR with `status: "superseded by ADR-NNNN"`.
+
+## Architecture model
+
+- LikeC4 sources in [`docs/architecture/*.c4`](docs/architecture/). Four C4 levels: SystemContext, Container, Component, Code (one Code view per top-level package, modules grouped by sub-package).
+- Query via the `likec4` MCP server (configured in [`.mcp.json`](.mcp.json)) before proposing structural changes — do not re-derive from source.
+- Use the [`likec4-dsl` skill](.claude/skills/likec4-dsl/SKILL.md) for authoring; structural code changes must update the matching `.c4` view in the same commit.
+- The Component and Code views' nodes/edges are **derived from `docs/architecture/grimp.dot`** by [`docs/architecture/_derive.py`](docs/architecture/_derive.py). Regenerate after any structural change: `uv run --no-project python docs/architecture/_derive.py && npx -y likec4 validate --ignore-layout docs/architecture`.

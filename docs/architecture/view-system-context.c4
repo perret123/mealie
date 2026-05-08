@@ -1,0 +1,18 @@
+// SystemContext view — Mealie as one box + every external actor that talks to it.
+// Source: SYSTEM_OVERVIEW.md and arc42 chapter 3.
+
+views {
+  view system-context of mealie {
+    title "C1 — System Context"
+    description "Who talks to Mealie, and through which boundary."
+
+    include endUser, hoster
+    include smtp, ldap, oidc, openai, mqtt, recipe-sites
+    include mealie
+
+    style mealie { color primary }
+    style element.tag = #external { color muted }
+
+    autoLayout LeftRight
+  }
+}

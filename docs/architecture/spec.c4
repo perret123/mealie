@@ -1,0 +1,25 @@
+// Specification — kinds, tags, relationship kinds.
+// Kept in a dedicated file because spec changes trigger a full project re-parse
+// (skill rule: "keep specification in a dedicated spec.c4 file").
+
+specification {
+  element actor {
+    style {
+      shape person
+    }
+  }
+  element system
+  element container
+  element component
+  element module {
+    style {
+      shape rectangle
+    }
+  }
+
+  tag external
+  tag config
+  tag boundary
+
+  relationship imports
+}
