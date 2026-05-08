@@ -81,6 +81,7 @@ dev = [
     "types-urllib3==1.26.25.14",
     "pydantic-to-typescript2==1.0.6",
     "freezegun==1.5.5",
+    "import-linter==2.11",
 ]
 
 [build-system]
@@ -178,3 +179,160 @@ max-complexity = 24  # Default is 10.
 
 [tool.uv]
 add-bounds = "exact"
+
+# Layered-architecture enforcement — see docs/decisions/0001-adopt-layered-architecture.md.
+# Contracts are mechanical translations of the ADR's "Forbidden" list. Current
+# violations are grandfathered into ignore_imports. NEVER widen source_modules or
+# forbidden_modules; close a violation by removing its ignore_imports line via a refactor.
+# Score and prioritise via docs/architecture/layering-analysis.md.
+[tool.importlinter]
+root_packages = ["mealie"]
+
+[[tool.importlinter.contracts]]
+name = "Layering: services may not import routes"
+type = "forbidden"
+source_modules = ["mealie.services"]
+forbidden_modules = ["mealie.routes"]
+ignore_imports = [
+    "mealie.services.scheduler.tasks.delete_old_checked_shopping_list_items -> mealie.routes.households.controller_shopping_lists",
+]
+
+[[tool.importlinter.contracts]]
+name = "Layering: repos may not import routes"
+type = "forbidden"
+source_modules = ["mealie.repos"]
+forbidden_modules = ["mealie.routes"]
+ignore_imports = []
+
+[[tool.importlinter.contracts]]
+name = "Layering: repos may not import services"
+type = "forbidden"
+source_modules = ["mealie.repos"]
+forbidden_modules = ["mealie.services"]
+ignore_imports = [
+    "mealie.repos.repository_cookbooks -> mealie.schema.cookbook.cookbook",
+    "mealie.repos.repository_factory -> mealie.schema.cookbook.cookbook",
+    "mealie.repos.repository_factory -> mealie.schema.meal_plan.plan_rules",
+    "mealie.repos.repository_generic -> mealie.services.query_filter.builder",
+    "mealie.repos.repository_meal_plan_rules -> mealie.schema.meal_plan.plan_rules",
+    "mealie.repos.repository_recipes -> mealie.schema.cookbook.cookbook",
+    "mealie.repos.repository_recipes -> mealie.services.query_filter.builder",
+    "mealie.repos.seed.init_users -> mealie.core.security",
+    "mealie.repos.seed.seeders -> mealie.services.group_services.labels_service",
+]
+
+[[tool.importlinter.contracts]]
+name = "Layering: db may not import routes"
+type = "forbidden"
+source_modules = ["mealie.db"]
+forbidden_modules = ["mealie.routes"]
+ignore_imports = []
+
+[[tool.importlinter.contracts]]
+name = "Layering: db may not import services"
+type = "forbidden"
+source_modules = ["mealie.db"]
+forbidden_modules = ["mealie.services"]
+ignore_imports = [
+    "mealie.db.init_db -> mealie.repos.all_repositories",
+    "mealie.db.init_db -> mealie.repos.repository_factory",
+    "mealie.db.init_db -> mealie.repos.seed.init_users",
+    "mealie.db.init_db -> mealie.services.group_services.group_service",
+    "mealie.db.init_db -> mealie.services.household_services.household_service",
+]
+
+[[tool.importlinter.contracts]]
+name = "Layering: db may not import repos"
+type = "forbidden"
+source_modules = ["mealie.db"]
+forbidden_modules = ["mealie.repos"]
+ignore_imports = [
+    "mealie.db.init_db -> mealie.repos.all_repositories",
+    "mealie.db.init_db -> mealie.repos.repository_factory",
+    "mealie.db.init_db -> mealie.repos.seed.init_users",
+    "mealie.db.init_db -> mealie.services.group_services.group_service",
+    "mealie.db.init_db -> mealie.services.household_services.household_service",
+]
+
+[[tool.importlinter.contracts]]
+name = "Cross-cutting: schema may not import application layers"
+type = "forbidden"
+source_modules = ["mealie.schema"]
+forbidden_modules = ["mealie.routes", "mealie.services", "mealie.repos", "mealie.db"]
+ignore_imports = [
+    "mealie.schema._mealie.mealie_model -> mealie.db.models._model_base",
+    "mealie.schema.cookbook.cookbook -> mealie.db.models.household.cookbook",
+    "mealie.schema.cookbook.cookbook -> mealie.db.models.recipe",
+    "mealie.schema.cookbook.cookbook -> mealie.services.query_filter.builder",
+    "mealie.schema.household.group_events -> mealie.db.models.household",
+    "mealie.schema.household.group_shopping_list -> mealie.db.models.household",
+    "mealie.schema.household.group_shopping_list -> mealie.db.models.recipe",
+    "mealie.schema.household.group_shopping_list -> mealie.db.models.users.users",
+    "mealie.schema.household.household -> mealie.db.models.household",
+    "mealie.schema.household.household -> mealie.db.models.users.users",
+    "mealie.schema.household.household_preferences -> mealie.db.models.household.household",
+    "mealie.schema.household.household_preferences -> mealie.db.models.household.preferences",
+    "mealie.schema.meal_plan.new_meal -> mealie.db.models.household",
+    "mealie.schema.meal_plan.new_meal -> mealie.db.models.recipe",
+    "mealie.schema.meal_plan.new_meal -> mealie.db.models.users.users",
+    "mealie.schema.meal_plan.plan_rules -> mealie.db.models.recipe",
+    "mealie.schema.meal_plan.plan_rules -> mealie.services.query_filter.builder",
+    "mealie.schema.recipe.recipe -> mealie.db.models.recipe",
+    "mealie.schema.recipe.recipe -> mealie.db.models.users.users",
+    "mealie.schema.recipe.recipe_category -> mealie.db.models.recipe",
+    "mealie.schema.recipe.recipe_comments -> mealie.db.models.recipe",
+    "mealie.schema.recipe.recipe_comments -> mealie.db.models.recipe.recipe",
+    "mealie.schema.recipe.recipe_ingredient -> mealie.db.models.recipe",
+    "mealie.schema.recipe.recipe_share_token -> mealie.db.models.recipe",
+    "mealie.schema.recipe.recipe_timeline_events -> mealie.db.models.recipe.recipe_timeline",
+    "mealie.schema.recipe.recipe_timeline_events -> mealie.db.models.users.users",
+    "mealie.schema.recipe.recipe_tool -> mealie.db.models.recipe",
+    "mealie.schema.reports.reports -> mealie.db.models._model_utils.datetime",
+    "mealie.schema.reports.reports -> mealie.db.models.group",
+    "mealie.schema.response.query_search -> mealie.db.models._model_base",
+    "mealie.schema.user.user -> mealie.db.models.group",
+    "mealie.schema.user.user -> mealie.db.models.recipe.recipe",
+    "mealie.schema.user.user -> mealie.db.models.users",
+    "mealie.schema.user.user -> mealie.db.models.users.user_to_recipe",
+    "mealie.schema.user.user -> mealie.db.models.users.users",
+    "mealie.schema.user.user_passwords -> mealie.db.models.users",
+]
+
+[[tool.importlinter.contracts]]
+name = "Cross-cutting: core may not import application layers"
+type = "forbidden"
+source_modules = ["mealie.core"]
+forbidden_modules = ["mealie.routes", "mealie.services", "mealie.repos", "mealie.db"]
+ignore_imports = [
+    "mealie.core.dependencies.dependencies -> mealie.db.db_setup",
+    "mealie.core.dependencies.dependencies -> mealie.repos.all_repositories",
+    "mealie.core.dependencies.dependencies -> mealie.schema.user",
+    "mealie.core.dependencies.dependencies -> mealie.schema.user.user",
+    "mealie.core.security.providers.auth_provider -> mealie.repos.all_repositories",
+    "mealie.core.security.providers.auth_provider -> mealie.schema.user.user",
+    "mealie.core.security.providers.credentials_provider -> mealie.db.models.users.users",
+    "mealie.core.security.providers.credentials_provider -> mealie.repos.all_repositories",
+    "mealie.core.security.providers.credentials_provider -> mealie.schema.user.auth",
+    "mealie.core.security.providers.credentials_provider -> mealie.services.user_services.user_service",
+    "mealie.core.security.providers.ldap_provider -> mealie.db.models.users.users",
+    "mealie.core.security.providers.ldap_provider -> mealie.repos.all_repositories",
+    "mealie.core.security.providers.ldap_provider -> mealie.schema.user.auth",
+    "mealie.core.security.providers.ldap_provider -> mealie.schema.user.user",
+    "mealie.core.security.providers.openid_provider -> mealie.db.models.users.users",
+    "mealie.core.security.providers.openid_provider -> mealie.repos.all_repositories",
+    "mealie.core.security.security -> mealie.schema.user.auth",
+]
+
+[[tool.importlinter.contracts]]
+name = "Cross-cutting: pkgs may not import application layers"
+type = "forbidden"
+source_modules = ["mealie.pkgs"]
+forbidden_modules = ["mealie.routes", "mealie.services", "mealie.repos", "mealie.db"]
+ignore_imports = []
+
+[[tool.importlinter.contracts]]
+name = "Foundation: pkgs may not import schema or core"
+type = "forbidden"
+source_modules = ["mealie.pkgs"]
+forbidden_modules = ["mealie.schema", "mealie.core"]
+ignore_imports = []
