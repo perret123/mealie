@@ -82,6 +82,7 @@ dev = [
     "pydantic-to-typescript2==1.0.6",
     "freezegun==1.5.5",
     "import-linter==2.11",
+    "syrupy==5.1.0",
 ]
 
 [build-system]
@@ -120,6 +121,9 @@ strict_optional = true
 target-version = "py312"
 line-length = 120
 output-format = "concise"
+
+# syrupy snapshots are generated artefacts; never reformat them.
+extend-exclude = ["**/__snapshots__"]
 
 # Exclude a variety of commonly ignored directories.
 exclude = [

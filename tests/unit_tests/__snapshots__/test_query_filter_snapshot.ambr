@@ -1,0 +1,10 @@
+# serializer version: 1
+# name: test_query_filter_invalid_raises[error-unbalanced-parens-_]
+  'invalid query string: parenthesis are unbalanced'
+# ---
+# name: test_query_filter_valid_repr[alt-logical-and-_]
+  '<<[recipe_servings = 4 servings] AND [name LIKE Pizza]>>'
+# ---
+# name: test_query_filter_valid_repr[happy-_]
+  '<<[recipe_servings = 4 servings]>>'
+# ---

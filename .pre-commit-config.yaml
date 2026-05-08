@@ -8,8 +8,9 @@ repos:
         exclude: (.vscode|.devcontainer)
       - id: check-toml
       - id: end-of-file-fixer
+        exclude: __snapshots__/.*\.ambr$
       - id: trailing-whitespace
-        exclude: ^tests/data/
+        exclude: ^tests/data/|__snapshots__/.*\.ambr$
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.
     rev: v0.15.8
