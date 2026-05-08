@@ -1,0 +1,58 @@
+// Post-cure topology. The cure (executed in step 1.7) extracts
+// mealie.services.query_filter into mealie.pkgs.query_filter — a cross-cutting
+// generic utility that all four application layers may import freely.
+//
+// Why pkgs:
+//   - The builder only needs sqlalchemy + dateutil + standard library; no
+//     application-layer concept escapes its surface.
+//   - pkgs is the foundation cross-cutting layer (must not import schema or
+//     core). The builder doesn't import either today, so the move is mechanical.
+//   - After the move:
+//       repos   -> pkgs.query_filter.builder    (allowed: downward)
+//       schema  -> pkgs.query_filter.builder    (allowed: cross-cutting -> cross-cutting)
+//       services-> pkgs.query_filter.builder    (allowed: downward)
+//       routes  -> pkgs.query_filter.builder    (allowed: downward)
+//
+// Result: zero violation-tagged edges; six ignore_imports lines disappear from
+// pyproject.toml (3 schema -> services + 3 repos/db -> services chains via
+// query_filter that grandfathered the same target).
+
+model {
+  // Add the new target component. The original mealie.services.query_filter.* still
+  // exists in the auto-derived model-modules.c4; the cure DELETES that subtree and
+  // re-creates it under pkgs. Here we just declare the new home.
+  extend mealie.backend.pkgs {
+    query_filter_target = module "query_filter (post-cure home)" {
+      builder = module "builder"
+    }
+  }
+
+  // Post-cure relationships — every edge to the new target is downward (or cross-
+  // cutting -> cross-cutting), so none carries the #violation tag.
+  mealie.backend.repos.repository_generic -[imports]-> mealie.backend.pkgs.query_filter_target.builder
+  mealie.backend.repos.repository_recipes -[imports]-> mealie.backend.pkgs.query_filter_target.builder
+  mealie.backend.schema.cookbook.cookbook -[imports]-> mealie.backend.pkgs.query_filter_target.builder
+  mealie.backend.schema.meal_plan.plan_rules -[imports]-> mealie.backend.pkgs.query_filter_target.builder
+  mealie.backend.services.scheduler.tasks.create_timeline_events -[imports]-> mealie.backend.pkgs.query_filter_target.builder
+  mealie.backend.routes.households.controller_mealplan -[imports]-> mealie.backend.pkgs.query_filter_target.builder
+}
+
+views {
+  view layering-target {
+    title "Target — query_filter relocated to pkgs (cross-cutting)"
+    description "Post-cure topology drawn against ADR-0001. Zero #violation edges. Same six callers, same imported symbol; only the target's package changed."
+
+    include mealie.backend.pkgs.query_filter_target.builder
+    include mealie.backend.repos.repository_generic
+    include mealie.backend.repos.repository_recipes
+    include mealie.backend.schema.cookbook.cookbook
+    include mealie.backend.schema.meal_plan.plan_rules
+    include mealie.backend.services.scheduler.tasks.create_timeline_events
+    include mealie.backend.routes.households.controller_mealplan
+
+    style mealie.backend.pkgs.query_filter_target.builder { color primary }
+    style element.tag = #violation { color red }
+
+    autoLayout LeftRight
+  }
+}

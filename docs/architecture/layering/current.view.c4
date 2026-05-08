@@ -1,0 +1,53 @@
+// Current state of the top layering violation, from
+// docs/architecture/layering-analysis.md §4 (top row).
+//
+// Top row:  mealie.repos.repository_generic -> mealie.services.query_filter.builder
+//           contract: "Layering: repos may not import services"
+//           score: 1197 (LOC + 5×reverse + 10×heavy-target)
+//
+// Co-violators on the same target (also pinned in pyproject.toml's ignore_imports):
+//   - mealie.repos.repository_recipes        repos -> services
+//   - mealie.schema.cookbook.cookbook        schema -> services
+//   - mealie.schema.meal_plan.plan_rules     schema -> services
+//
+// Legitimate consumers (within services / routes — these are NOT violations):
+//   - mealie.services.scheduler.tasks.create_timeline_events
+//   - mealie.routes.households.controller_mealplan
+//
+// Visual rule: red elements are the violating sources. Amber is the wrong-place
+// target. Existing module-to-module edges (auto-derived in model-modules.c4) are
+// rendered as-is — the violations are visible by following any red -> amber arrow.
+// (LikeC4 1.38 does not allow extending typed relationships to add a #violation
+// tag; once we upgrade past 1.38 we can colour individual edges directly.)
+
+views {
+  view layering-current {
+    title "Current — repos / schema reach upward into services.query_filter.builder"
+    description "Top row of layering-analysis.md visualised. Red elements are violators of the layering rule (ADR-0001); they will move to grey in target.view.c4 once query_filter relocates to pkgs."
+
+    // ≤ 8 nodes — keep the violation readable at a glance.
+    include mealie.backend.services.query_filter.builder
+    include mealie.backend.repos.repository_generic
+    include mealie.backend.repos.repository_recipes
+    include mealie.backend.schema.cookbook.cookbook
+    include mealie.backend.schema.meal_plan.plan_rules
+    // Legitimate consumers — same target, but allowed
+    include mealie.backend.services.scheduler.tasks.create_timeline_events
+    include mealie.backend.routes.households.controller_mealplan
+
+    // The wrong-place target — amber to attract the eye.
+    style mealie.backend.services.query_filter.builder { color amber }
+
+    // Violating sources (every red -> amber arrow is a layering violation).
+    style mealie.backend.repos.repository_generic { color red }
+    style mealie.backend.repos.repository_recipes { color red }
+    style mealie.backend.schema.cookbook.cookbook { color red }
+    style mealie.backend.schema.meal_plan.plan_rules { color red }
+
+    // Legitimate consumers — quiet grey so the eye doesn't confuse them.
+    style mealie.backend.services.scheduler.tasks.create_timeline_events { color muted }
+    style mealie.backend.routes.households.controller_mealplan { color muted }
+
+    autoLayout LeftRight
+  }
+}

@@ -20,6 +20,7 @@ specification {
   tag external
   tag config
   tag boundary
+  tag violation
 
   relationship imports
 }
