@@ -2,6 +2,7 @@ import base64
 import inspect
 import json
 import os
+import re
 from abc import ABC, abstractmethod
 from pathlib import Path
 from textwrap import dedent
@@ -10,7 +11,7 @@ from typing import TypeVar
 import openai
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletion
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ValidationError, field_validator
 
 from mealie.core import exceptions, root_logger
 from mealie.core.config import get_app_settings
@@ -22,6 +23,10 @@ from .._base_service import BaseService
 
 T = TypeVar("T", bound=OpenAIBase)
 logger = root_logger.get_logger(__name__)
+
+# Null-byte defense: OpenAI sometimes emits embedded \x00 in JSON strings, which
+# breaks Postgres round-trip. Stripped before model_validate_json (ADR-0003).
+_NULL_BYTE_RE = re.compile("\x00|" + r"\\u0000")
 
 
 class OpenAIDataInjection(BaseModel):
@@ -110,6 +115,7 @@ class OpenAIService(BaseService):
         self.workers = settings.OPENAI_WORKERS
         self.send_db_data = settings.OPENAI_SEND_DATABASE_DATA
         self.custom_prompt_dir = settings.OPENAI_CUSTOM_PROMPT_DIR
+        self.max_validation_retries = max(0, settings.OPENAI_MAX_VALIDATION_RETRIES)
 
         self.get_client = lambda: AsyncOpenAI(
             base_url=settings.OPENAI_BASE_URL,
@@ -215,22 +221,21 @@ class OpenAIService(BaseService):
             )
         return "\n".join(content_parts)
 
-    async def _get_raw_response(self, prompt: str, content: list[dict], response_schema: type[T]) -> ChatCompletion:
+    async def _get_raw_response(self, messages: list[dict], response_schema: type[T]) -> ChatCompletion:
+        """One round-trip: ask the model for content matching `response_schema`. Returns the raw
+        ChatCompletion. Validation and retry happen one layer up in `get_response` (ADR-0003)."""
         client = self.get_client()
-        return await client.chat.completions.parse(
-            messages=[
-                {
-                    "role": "system",
-                    "content": prompt,
-                },
-                {
-                    "role": "user",
-                    "content": content,
-                },
-            ],
+        return await client.chat.completions.create(
+            messages=messages,
             model=self.model,
             response_format=response_schema,
         )
+
+    @staticmethod
+    def _strip_nulls(text: str | None) -> str:
+        if not text:
+            return ""
+        return _NULL_BYTE_RE.sub("", text)
 
     async def get_response(
         self,
@@ -240,23 +245,58 @@ class OpenAIService(BaseService):
         response_schema: type[T],
         attachments: list[OpenAIAttachment] | None = None,
     ) -> T | None:
-        """Send data to OpenAI and return the response message content"""
+        """Send data to OpenAI and return the response, parsed against `response_schema`.
 
-        try:
-            user_messages = [{"type": "text", "text": message}]
-            for attachment in attachments or []:
-                user_messages.append(attachment.build_message())
+        On `pydantic.ValidationError`, the wrapper appends the bad response and a feedback turn
+        to the message thread and retries up to `OPENAI_MAX_VALIDATION_RETRIES` times. See ADR-0003.
+        """
+        user_content: list[dict] = [{"type": "text", "text": message}]
+        for attachment in attachments or []:
+            user_content.append(attachment.build_message())
 
-            response = await self._get_raw_response(prompt, user_messages, response_schema)
-            if not response.choices:
+        messages: list[dict] = [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": user_content},
+        ]
+
+        last_validation_error: ValidationError | None = None
+        for attempt in range(self.max_validation_retries + 1):
+            try:
+                raw = await self._get_raw_response(messages, response_schema)
+            except openai.RateLimitError as e:
+                raise exceptions.RateLimitError(str(e)) from e
+            except Exception as e:
+                raise Exception(f"OpenAI Request Failed. {e.__class__.__name__}: {e}") from e
+
+            if not raw.choices:
                 return None
 
-            response_text = response.choices[0].message.content
-            return response_schema.parse_openai_response(response_text)
-        except openai.RateLimitError as e:
-            raise exceptions.RateLimitError(str(e)) from e
-        except Exception as e:
-            raise Exception(f"OpenAI Request Failed. {e.__class__.__name__}: {e}") from e
+            response_text = self._strip_nulls(raw.choices[0].message.content)
+            try:
+                return response_schema.model_validate_json(response_text)
+            except ValidationError as e:
+                last_validation_error = e
+                logger.warning(
+                    f"OpenAI response failed {response_schema.__name__} validation "
+                    f"on attempt {attempt + 1}/{self.max_validation_retries + 1}: {e.error_count()} errors"
+                )
+                # Append feedback turn so the next call has the validation error to react to.
+                messages.append({"role": "assistant", "content": response_text})
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "Your previous response failed schema validation with these errors:\n"
+                            f"{e.errors()}\n"
+                            "Reply again with valid JSON only — do not include explanations or markdown."
+                        ),
+                    }
+                )
+
+        raise exceptions.OpenAIServiceError(
+            f"OpenAI response failed {response_schema.__name__} validation after "
+            f"{self.max_validation_retries + 1} attempts: {last_validation_error}"
+        ) from last_validation_error
 
     async def transcribe_audio(self, audio_file_path: Path) -> str | None:
         client = self.get_client()

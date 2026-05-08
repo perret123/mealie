@@ -16,6 +16,8 @@ Use the [`document-decision` skill](../../.claude/skills/document-decision/SKILL
 |---|---|---|---|
 | [0000](0000-record-architecture-decisions.md) | Record architecture decisions | accepted | 2026-05-08 |
 | [0001](0001-adopt-layered-architecture.md) | Adopt a classical layered architecture, enforced by import-linter | accepted | 2026-05-08 |
+| [0002](0002-introduce-litellm-sidecar.md) | Route LLM calls through a LiteLLM sidecar | accepted | 2026-05-08 |
+| [0003](0003-llm-wrapper-validate-and-retry.md) | Add an in-house validate-and-retry boundary to the LLM wrapper | accepted | 2026-05-08 |
 
 ## Conventions
 

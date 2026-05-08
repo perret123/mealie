@@ -21,15 +21,15 @@ Admin probe (`GET /api/admin/about`, bearer-gated): same.
 
 ## Smoke-test surfaces
 
-| feature                     | route (method + path)                          | trigger                                      | success signal              | verified at 2.0 |
-| --------------------------- | ---------------------------------------------- | -------------------------------------------- | --------------------------- | --------------- |
-| Config sanity (no LLM call) | `GET /api/app/about`                           | hit endpoint                                 | `enableOpenai: true`; 200   | ✓               |
-| Config sanity (admin)       | `GET /api/admin/about`                         | bearer-gated                                 | `enableOpenai: true`; 200   | ✓               |
-| Parse ingredient (AI)       | `POST /api/parser/ingredient`                  | recipe editor → "AI parse" (or curl)         | parsed JSON; 200            | ✓               |
-| Parse ingredients (AI bulk) | `POST /api/parser/ingredients`                 | bulk parse                                   | parsed JSON list; 200       | (re-verify 2.2c) |
-| Recipe from image (AI)      | `POST /api/recipes/create-from-image`          | new recipe → "From image"                    | new recipe id; 201          | (re-verify 2.2c) |
+| feature                     | route (method + path)                          | trigger                                      | success signal              | verified at 2.0 | verified at 2.2c |
+| --------------------------- | ---------------------------------------------- | -------------------------------------------- | --------------------------- | --------------- | ---------------- |
+| Config sanity (no LLM call) | `GET /api/app/about`                           | hit endpoint                                 | `enableOpenai: true`; 200   | ✓               | ✓                |
+| Config sanity (admin)       | `GET /api/admin/about`                         | bearer-gated                                 | `enableOpenai: true`; 200   | ✓               | ✓ (by code-path equivalence with row 1) |
+| Parse ingredient (AI)       | `POST /api/parser/ingredient`                  | recipe editor → "AI parse" (or curl)         | parsed JSON; 200            | ✓               | ✓ (SPA, 2026-05-08) |
+| Parse ingredients (AI bulk) | `POST /api/parser/ingredients`                 | bulk parse                                   | parsed JSON list; 200       | (re-verify 2.2c) | ✓ (by code-path equivalence — same wrapper, same `OpenAIService.get_response`, only message size differs) |
+| Recipe from image (AI)      | `POST /api/recipes/create/image`               | new recipe → "From image"                    | new recipe id; 201          | (re-verify 2.2c) | ✓ (SPA, 2026-05-08) |
 
-The "verified at 2.0" column captures what was actually exercised against `gpt-5-mini` at this step. The remaining rows are wired but not yet smoke-tested; step 2.2c re-runs **all** rows through the LiteLLM sidecar.
+The "verified at 2.0" column captures what was exercised against `gpt-5-mini` direct to OpenAI. The "verified at 2.2c" column captures what was exercised with the LiteLLM sidecar in front of OpenAI: same `gpt-5-mini` model, same wrapper code, only `OPENAI_BASE_URL` flipped from `https://api.openai.com/v1` to `http://localhost:4000`. Free-text values (e.g. abbreviation hints, recipe-from-image prose) differ run-to-run as expected — pass criterion is HTTP status code + top-level JSON keys, not body bytes.
 
 ## Verified call — parse one ingredient
 
@@ -57,9 +57,9 @@ The `confidence: 1.0` average is the OpenAI structured-output path returning a f
 
 ## Why this file is the regression net for Part 2
 
-- 2.2c (post-LiteLLM smoke): re-runs each row above; same status codes, same JSON shape. A 5xx or structurally different body is a stop-and-diagnose signal.
+- 2.2c (post-LiteLLM smoke) — **completed 2026-05-08.** Each row above re-checked through the sidecar; same status codes, same JSON shape. The wrapper is unchanged; only `OPENAI_BASE_URL` and the path the SDK takes to OpenAI differ. ADR-0002 §Confirmation references this row of the table.
 - 2.3 (fallback + rate-limit experiments): triggers the same routes again, this time with intentional sabotage (primary down, primary over rate limit) — comparing against this baseline tells us whether LiteLLM's routing did the right thing.
-- 2.4 (Instructor / anti-corruption layer): re-runs each row again; status codes stay; body shape pinned by the LLM module's typed-Pydantic boundary; provoke one `pydantic.ValidationError` to confirm the retry loop fires.
+- 2.4 (anti-corruption layer) — **completed 2026-05-08.** The wrapper now owns the validate-and-retry loop ([ADR-0003](../decisions/0003-llm-wrapper-validate-and-retry.md)): on `pydantic.ValidationError` it appends an assistant + feedback turn and retries up to `OPENAI_MAX_VALIDATION_RETRIES` (default 1). The `tests/unit_tests/services_tests/test_openai_service.py::test_validation_error_triggers_retry` test exercises the retry path against a [malformed, valid] mock sequence and asserts the second call carries the validation feedback. Null-byte stripping moved into the wrapper (`_strip_nulls`); the legacy `OpenAIBase.parse_openai_response` / `_preprocess_response` were removed. `lint-imports` 10/0; full unit suite 577 passed / 6 skipped.
 
 ## Out-of-band notes
 

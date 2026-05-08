@@ -418,6 +418,12 @@ class AppSettings(AppLoggingSettings):
     """
     The number of seconds to wait for an OpenAI request to complete before cancelling the request
     """
+    OPENAI_MAX_VALIDATION_RETRIES: int = 1
+    """
+    Number of times the LLM wrapper retries when the response content fails Pydantic validation.
+    Each retry feeds the validation error back into the prompt. Set to 0 to disable retry; 1 is the default
+    (one retry, two attempts total). See ADR-0003.
+    """
     OPENAI_CUSTOM_PROMPT_DIR: str | None = None
     """
     Path to a folder containing custom prompt files;

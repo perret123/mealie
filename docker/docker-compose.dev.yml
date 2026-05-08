@@ -18,3 +18,21 @@ services:
     environment:
       POSTGRES_PASSWORD: mealie
       POSTGRES_USER: mealie
+
+  # LiteLLM sidecar — see ADR-0002 (docs/decisions/0002-introduce-litellm-sidecar.md)
+  # and operator notes in docker/litellm/README.md.
+  # Mealie talks to it as an OpenAI-compatible endpoint by setting
+  # OPENAI_BASE_URL=http://localhost:4000 (host-Mealie + compose-deps dev layout).
+  litellm:
+    container_name: mealie_dev_litellm
+    image: ghcr.io/berriai/litellm:main-stable
+    restart: no
+    ports:
+      - "4000:4000"
+    environment:
+      # Provider keys are read by reference from the sidecar's environment
+      # (config.yaml uses os.environ/OPENAI_API_KEY). Keep secrets in your .env.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "1"]

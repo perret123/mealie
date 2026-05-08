@@ -1,0 +1,107 @@
+// LLM data-path view (steps 2.1 + 2.2c).
+// Companion of llm-baseline.md and ADR-0002: shows the single SDK call site,
+// the four upstream callers (each annotated with the route it sits behind),
+// the twelve OPENAI_* env vars, and — from step 2.2 — the LiteLLM gateway
+// sidecar that mediates every call before they reach OpenAI.
+// Reuses element FQNs from model.c4 / model-modules.c4 verbatim; the only new
+// model elements are the `llm-config` env-var namespace.
+
+model {
+  // Env-var configuration read at boot in mealie/core/settings/settings.py:391-421
+  // and wired into the OpenAI wrapper. Replaced in step 2.2 by LiteLLM's
+  // config.yaml-driven routing — these all become "old surface area" then.
+  llm-config = system "LLM env config" {
+    #config
+    description "Environment variables wired into the OpenAI wrapper at boot. Step 2.2 replaces this surface with LiteLLM config."
+
+    api-key              = module "OPENAI_API_KEY"                       { #config; description "Required (gates OPENAI_FEATURE)" }
+    base-url             = module "OPENAI_BASE_URL"                      { #config; description "Defaults to api.openai.com/v1" }
+    model                = module "OPENAI_MODEL"                         { #config; description "Default: gpt-4o" }
+    audio-model          = module "OPENAI_AUDIO_MODEL"                   { #config; description "Default: whisper-1" }
+    custom-headers       = module "OPENAI_CUSTOM_HEADERS"                { #config; description "Per-request HTTP headers" }
+    custom-params        = module "OPENAI_CUSTOM_PARAMS"                 { #config; description "Per-request HTTP params" }
+    enable-image         = module "OPENAI_ENABLE_IMAGE_SERVICES"         { #config; description "Default: true" }
+    enable-transcription = module "OPENAI_ENABLE_TRANSCRIPTION_SERVICES" { #config; description "Default: true" }
+    workers              = module "OPENAI_WORKERS"                       { #config; description "Parallel workers per request, default 2" }
+    send-db-data         = module "OPENAI_SEND_DATABASE_DATA"            { #config; description "Default: true" }
+    request-timeout      = module "OPENAI_REQUEST_TIMEOUT"               { #config; description "Seconds, default 300" }
+    max-validation-retries = module "OPENAI_MAX_VALIDATION_RETRIES"      { #config; description "ADR-0003: validate-and-retry budget; default 1 (one retry, two attempts total)" }
+    custom-prompt-dir    = module "OPENAI_CUSTOM_PROMPT_DIR"             { #config; description "Override prompt templates" }
+  }
+
+  // Each env-var feeds the wrapper. Untyped (not [imports]) — these are runtime
+  // configuration edges, not static import edges.
+  llm-config.api-key              -> mealie.backend.services.openai.openai "client init"
+  llm-config.base-url             -> mealie.backend.services.openai.openai "client init"
+  llm-config.model                -> mealie.backend.services.openai.openai "request param"
+  llm-config.audio-model          -> mealie.backend.services.openai.openai "transcribe param"
+  llm-config.custom-headers       -> mealie.backend.services.openai.openai "request header"
+  llm-config.custom-params        -> mealie.backend.services.openai.openai "request param"
+  llm-config.enable-image         -> mealie.backend.services.openai.openai "feature gate"
+  llm-config.enable-transcription -> mealie.backend.services.openai.openai "feature gate"
+  llm-config.workers              -> mealie.backend.services.openai.openai "fan-out"
+  llm-config.send-db-data         -> mealie.backend.services.openai.openai "prompt-injection toggle"
+  llm-config.request-timeout      -> mealie.backend.services.openai.openai "client timeout"
+  llm-config.max-validation-retries -> mealie.backend.services.openai.openai "validate-and-retry budget"
+  llm-config.custom-prompt-dir    -> mealie.backend.services.openai.openai "prompt template dir"
+
+  // Domain callers → wrapper, each annotated with the route it sits behind.
+  // Module-level [imports] edges already exist in model-modules.c4 (auto-generated)
+  // against the *package* `mealie.backend.services.openai`; these untyped edges
+  // target the *file* `mealie.backend.services.openai.openai` and add the route
+  // annotation that the import graph alone can't carry.
+  mealie.backend.routes.admin.admin_debug
+    -> mealie.backend.services.openai.openai
+    "POST /api/admin/debug/openai (smoke)"
+
+  mealie.backend.services.parser_services.openai.parser
+    -> mealie.backend.services.openai.openai
+    "behind POST /api/parser/ingredient(s) when parser=openai"
+
+  mealie.backend.services.recipe.recipe_service
+    -> mealie.backend.services.openai.openai
+    "behind POST /api/recipes/create/image"
+
+  mealie.backend.services.scraper.scraper_strategies
+    -> mealie.backend.services.openai.openai
+    "behind POST /api/recipes/create/url, /create/html-or-json, /test-scrape-url (and video transcribe)"
+
+  // Wrapper → LiteLLM gateway (ADR-0002 / step 2.2). The wrapper is unchanged;
+  // OPENAI_BASE_URL points at the sidecar instead of api.openai.com directly.
+  // The gateway → openai edge is declared at the container level in model.c4.
+  mealie.backend.services.openai.openai
+    -> mealie.llm-gateway
+    "OpenAI-compatible HTTP (OPENAI_BASE_URL=http://litellm:4000)"
+}
+
+views {
+  view llm {
+    title "LLM data path — Mealie ↔ LiteLLM ↔ OpenAI (post step 2.2)"
+    description '''
+      Topology after ADR-0002:
+
+      - Single SDK call site: `mealie.services.openai.openai` — unchanged.
+      - Four upstream callers, each annotated with its public route.
+      - Twelve `OPENAI_*` env vars wire configuration into the wrapper at boot.
+      - The wrapper now talks to the LiteLLM gateway sidecar (port 4000) over
+        OpenAI-compatible HTTP; the gateway forwards to OpenAI today and gains
+        fallback / rate-limit policies in step 2.3.
+    '''
+
+    include openai
+    include mealie.llm-gateway
+    include mealie.backend.services.openai.openai
+    include mealie.backend.routes.admin.admin_debug
+    include mealie.backend.services.parser_services.openai.parser
+    include mealie.backend.services.recipe.recipe_service
+    include mealie.backend.services.scraper.scraper_strategies
+    include llm-config, llm-config.*
+
+    style mealie.backend.services.openai.openai { color primary }
+    style mealie.llm-gateway { color secondary }
+    style element.tag = #external { color secondary }
+    style element.tag = #config { color muted }
+
+    autoLayout LeftRight
+  }
+}

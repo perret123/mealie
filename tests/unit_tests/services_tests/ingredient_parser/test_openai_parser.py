@@ -69,26 +69,21 @@ def test_openai_parser_sanitize_output(
     parsed_ingredient_data: tuple[list[IngredientFood], list[IngredientUnit]],  # required so database is populated
     monkeypatch: pytest.MonkeyPatch,
 ):
-    async def mock_get_raw_response(self, prompt: str, content: list[dict], response_schema) -> MagicMock:
-        # Create data with null character in JSON to test preprocessing
-        data = OpenAIIngredients(
-            ingredients=[
-                OpenAIIngredient(
-                    quantity=random_int(0, 10),
-                    unit="",
-                    food="there is a null character here: \x00",
-                    note="",
-                )
-            ]
+    async def mock_get_raw_response(self, messages: list[dict], response_schema) -> MagicMock:
+        # Build a JSON string with an embedded null byte; the wrapper's _strip_nulls
+        # helper (ADR-0003) must strip it before model_validate_json.
+        json_with_null = (
+            '{"ingredients":[{"quantity":'
+            + str(random_int(0, 10))
+            + ',"unit":"","food":"there is a null character here: \x00","note":""}]}'
         )
-
-        # Create a mock raw response which matches the OpenAI chat response format
         mock_response = MagicMock()
         mock_response.choices = [MagicMock()]
-        mock_response.choices[0].message.content = data.model_dump_json()
+        mock_response.choices[0].message.content = json_with_null
         return mock_response
 
-    # Mock the raw response here since we want to make sure our service executes processing before loading the model
+    # Mock the raw response here since we want to make sure our service strips null bytes
+    # before validating against the schema.
     monkeypatch.setattr(OpenAIService, "_get_raw_response", mock_get_raw_response)
 
     with session_context() as session:

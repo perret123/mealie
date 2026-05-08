@@ -26,7 +26,7 @@ model {
   }
   openai = actor "OpenAI API" {
     #external
-    description "LLM provider SDK boundary today; replaced by LiteLLM in part 2"
+    description "LLM provider; reached via the LiteLLM gateway sidecar from step 2.2 onward (ADR-0002)."
   }
   mqtt = actor "MQTT broker" {
     #external
@@ -101,6 +101,13 @@ model {
         shape storage
       }
     }
+
+    // Container 4 — LLM gateway sidecar (ADR-0002, dev compose only at step 2.2;
+    // adoption in production compose deferred until step 2.4 stabilises the typed boundary).
+    llm-gateway = container "LiteLLM gateway" {
+      technology "LiteLLM proxy (Docker sidecar, port 4000)"
+      description "OpenAI-compatible HTTP. Routes (and, from step 2.3, falls back) across providers. Configured by docker/litellm/config.yaml."
+    }
   }
 
   // System-context relationships
@@ -116,7 +123,8 @@ model {
   mealie.backend -> smtp "transactional mail (SMTP_FEATURE)"
   mealie.backend -> ldap "bind / search (LDAP_FEATURE)"
   mealie.backend -> oidc "OIDC code grant (OIDC_FEATURE)"
-  mealie.backend -> openai "AI parse / recipe-from-image (OPENAI_FEATURE)"
+  mealie.backend -> mealie.llm-gateway "AI parse / recipe-from-image / transcribe (OPENAI_FEATURE)"
+  mealie.llm-gateway -> openai "OpenAI Python SDK (gpt-* / whisper-*)"
   mealie.backend -> mqtt "publish events"
   mealie.backend -> recipe-sites "scrape recipe HTML"
 }

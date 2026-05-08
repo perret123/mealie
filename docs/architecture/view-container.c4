@@ -10,11 +10,12 @@ views {
     include endUser, hoster
     include smtp, ldap, oidc, openai, mqtt, recipe-sites
     include mealie
-    include mealie.frontend, mealie.backend, mealie.database
+    include mealie.frontend, mealie.backend, mealie.database, mealie.llm-gateway
 
     style mealie.backend { color primary }
     style mealie.frontend { color secondary }
     style mealie.database { color secondary }
+    style mealie.llm-gateway { color secondary }
     style element.tag = #external { color muted }
 
     autoLayout LeftRight
