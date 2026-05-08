@@ -15,6 +15,7 @@ Use the [`document-decision` skill](../../.claude/skills/document-decision/SKILL
 | # | Title | Status | Date |
 |---|---|---|---|
 | [0000](0000-record-architecture-decisions.md) | Record architecture decisions | accepted | 2026-05-08 |
+| [0001](0001-adopt-layered-architecture.md) | Adopt a classical layered architecture, enforced by import-linter | accepted | 2026-05-08 |
 
 ## Conventions
 

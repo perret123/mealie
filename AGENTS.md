@@ -21,3 +21,10 @@
 - Query via the `likec4` MCP server (configured in [`.mcp.json`](.mcp.json)) before proposing structural changes — do not re-derive from source.
 - Use the [`likec4-dsl` skill](.claude/skills/likec4-dsl/SKILL.md) for authoring; structural code changes must update the matching `.c4` view in the same commit.
 - The Component and Code views' nodes/edges are **derived from `docs/architecture/grimp.dot`** by [`docs/architecture/_derive.py`](docs/architecture/_derive.py). Regenerate after any structural change: `uv run --no-project python docs/architecture/_derive.py && npx -y likec4 validate --ignore-layout docs/architecture`.
+
+## Layered architecture
+
+- Layers (top → bottom): `routes`, `services`, `repos`, `db`. See [ADR-0001](docs/decisions/0001-adopt-layered-architecture.md).
+- Cross-cutting (no layer): `schema`, `core`, `pkgs`. Cross-cutting packages must not import any application layer; `pkgs` additionally must not import `schema` or `core`.
+- Enforced by `import-linter`; `uv run lint-imports` must stay green.
+- Close a violation by **removing** its `ignore_imports` line via a refactor — never by relaxing the contract. See ADR-0001 §Decision Outcome and [`docs/architecture/layering-analysis.md`](docs/architecture/layering-analysis.md) for the ranked cure list.
