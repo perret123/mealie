@@ -88,6 +88,10 @@ jobs:
         run: |
           task py:lint
 
+      - name: Lint (import-linter — layered architecture, ADR-0001)
+        run: |
+          uv run lint-imports
+
       - name: Mypy Typecheck
         run: |
           task py:mypy

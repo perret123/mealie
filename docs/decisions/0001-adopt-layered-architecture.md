@@ -75,11 +75,11 @@ Cross-cutting (importable by any layer; **must not** import any application laye
 * **import-linter contracts in `pyproject.toml`** under `[tool.importlinter]` and one `[[tool.importlinter.contracts]]` block per forbidden direction. The contract set is mechanical translation of the "Forbidden" list above:
   * one upward-pair contract per pair across the four layers (`routes ← services`, `routes ← repos`, `routes ← db`, `services ← repos`, `services ← db`, `repos ← db`) → 6 upward-direction contracts;
   * one purity contract per cross-cutting package (`schema`, `core`, `pkgs`) → 3 purity contracts;
-  * `pkgs ↛ schema` and `pkgs ↛ core` → 2 additional `pkgs`-foundation contracts.
+  * `pkgs ↛ schema` and `pkgs ↛ core` → combined into 1 `pkgs`-foundation contract.
 * **Grandfathering.** Each currently-failing edge is added to the relevant contract's `ignore_imports` list verbatim. The ledger of grandfathered entries is the input to `docs/architecture/layering-analysis.md` (step 1.4c).
 * **No relaxation.** A grandfathered entry is closed by *removing* it (refactor-driven), never by widening `source_modules` or `forbidden_modules`.
 * **Bite test.** Each non-empty contract is verified to bite by removing one `ignore_imports` entry and confirming `lint-imports` reports BROKEN, then restoring.
-* **CI.** `uv run lint-imports` runs as a step in the backend CI workflow (path TBD in step **1.5**); ADR-0001 is updated with the workflow path + job name + a `verified <date>` line once that is wired.
+* **CI.** `uv run lint-imports` runs as a step in [`.github/workflows/test-backend.yml`](../../.github/workflows/test-backend.yml), job `tests`, after the Ruff lint step. The job is invoked from `pull-requests.yml` on every PR targeting `mealie-next`. — verified 2026-05-08.
 
 ## Pros and Cons of the Options
 
